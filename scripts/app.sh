@@ -12,6 +12,7 @@ rm -rf "$APP/Contents/Frameworks/Sparkle.framework"
 ditto "$BIN/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp Info.plist "$APP/Contents/Info.plist"
 cp assets/AppIcon.icns "$APP/Contents/Resources/"
+cp assets/engine.m4a "$APP/Contents/Resources/"
 # Yerel sürümün kimliği ayrı: ayarları dağıtılan sürümle karışmaz.
 plutil -replace CFBundleIdentifier -string local.tokenglass "$APP/Contents/Info.plist"
 # Yerel sürüm kendini yayınlanan sürümle değiştirmesin.

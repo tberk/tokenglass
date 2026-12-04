@@ -6,13 +6,10 @@ import TokenglassCore
 struct EngineRecording: Sendable {
     var samples: [Float]
     var sampleRate: Double
-    /// The part to loop, in seconds; nil for all of it.
-    var range: ClosedRange<Double>?
 
-    init(samples: [Float], sampleRate: Double, range: ClosedRange<Double>? = nil) {
+    init(samples: [Float], sampleRate: Double) {
         self.samples = samples
         self.sampleRate = sampleRate
-        self.range = range
     }
 
     /// Reads any audio or video file AVFoundation can decode.
@@ -76,7 +73,7 @@ final class EnginePlayer {
         let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         let sampleRate = rate > 0 ? rate : 44100
         guard let sampler = EngineSampler(samples: recording.samples, sourceRate: recording.sampleRate,
-                                          range: recording.range, sampleRate: sampleRate),
+                                          sampleRate: sampleRate),
               let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else { return false }
         let shared = Shared(sampler: sampler)
         let node = Self.sourceNode(format: format, shared: shared)

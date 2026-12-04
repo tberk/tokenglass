@@ -11,13 +11,11 @@ final class EngineSound: NSObject {
 
     private enum Key {
         static let on = "engineSound", volume = "engineVolume"
-        static let start = "engineRecordingStart", end = "engineRecordingEnd"
         static let gauge = "engineGauge"
     }
 
     private let defaults = UserDefaults.standard
 
-    /// Turning it on without a recording does nothing; see `StatusController.toggleEngineSound`.
     var on: Bool {
         get { defaults.bool(forKey: Key.on) }
         set {
@@ -41,32 +39,19 @@ final class EngineSound: NSObject {
 
     // MARK: Recording
 
-    /// Where the chosen recording is kept: a copy, so the original can move or go.
-    private var recordingFolder: URL { Reader.storeURL.deletingLastPathComponent() }
-
-    var recordingFile: URL? {
-        let files = (try? FileManager.default.contentsOfDirectory(at: recordingFolder, includingPropertiesForKeys: nil)) ?? []
-        return files.first { $0.lastPathComponent.hasPrefix("engine-recording.") }
-    }
-
-    /// The looped part of the recording, in seconds; nil for all of it.
-    private var recordingRange: ClosedRange<Double>? {
-        guard let a = defaults.object(forKey: Key.start) as? Double, let b = defaults.object(forKey: Key.end) as? Double, b > a else { return nil }
-        return a...b
-    }
-
-    /// Copies an audio or video file in as the recording, looped whole.
-    func chooseRecording(_ url: URL) throws {
-        _ = try EngineRecording(contentsOf: url)  // refuse what can't be played before replacing anything
-        if let old = recordingFile { try FileManager.default.removeItem(at: old) }
-        try FileManager.default.createDirectory(at: recordingFolder, withIntermediateDirectories: true)
-        let ext = url.pathExtension.isEmpty ? "audio" : url.pathExtension
-        try FileManager.default.copyItem(at: url, to: recordingFolder.appending(path: "engine-recording." + ext))
-        defaults.removeObject(forKey: Key.start)
-        defaults.removeObject(forKey: Key.end)
-        stopPlayer()
-        refresh()
-    }
+    /// The engine recording shipped in the app, decoded once on first use.
+    private lazy var recording: EngineRecording? = {
+        guard let url = Bundle.main.url(forResource: "engine", withExtension: "m4a") else {
+            NSLog("Engine recording is missing from the app bundle")
+            return nil
+        }
+        do {
+            return try EngineRecording(contentsOf: url)
+        } catch {
+            NSLog("Engine recording couldn't be read: \(error)")
+            return nil
+        }
+    }()
 
     // MARK: Running
 
@@ -88,7 +73,7 @@ final class EngineSound: NSObject {
 
     /// Runs the watcher while the sound or the gauge needs it, and the player only for the sound.
     private func refresh() {
-        let sound = on && recordingFile != nil
+        let sound = on
         if sound || showGauge { startEngine() } else { stopEngine() }
         // While it's switched off for idling, only tokens wake it.
         if sound, !idle.asleep { startPlayer() } else if !sound { stopPlayer() }
@@ -122,16 +107,8 @@ final class EngineSound: NSObject {
     }
 
     private func startPlayer() {
-        guard player == nil, let file = recordingFile else { return }
-        let player: EnginePlayer
-        do {
-            var recording = try EngineRecording(contentsOf: file)
-            recording.range = recordingRange
-            player = EnginePlayer(recording: recording)
-        } catch {
-            NSLog("Engine recording couldn't be read: \(error)")
-            return
-        }
+        guard player == nil, let recording else { return }
+        let player = EnginePlayer(recording: recording)
         guard player.start() else { return }
         self.player = player
         idle = EngineIdle()
@@ -182,7 +159,7 @@ final class EngineSound: NSObject {
         sub.removeAllItems()
         sub.autoenablesItems = false
         let toggle = NSMenuItem(title: "On", action: #selector(StatusController.toggleEngineSound), keyEquivalent: "")
-        toggle.state = on && recordingFile != nil ? .on : .off
+        toggle.state = on ? .on : .off
         sub.addItem(toggle)
         sub.addItem(.separator())
         let label = NSMenuItem(title: "Volume", action: nil, keyEquivalent: "")
@@ -203,32 +180,7 @@ final class EngineSound: NSObject {
 }
 
 extension StatusController {
-    /// Turning it on the first time asks for a recording.
-    @objc func toggleEngineSound() {
-        let sound = EngineSound.shared
-        if sound.on {
-            sound.on = false
-        } else if sound.recordingFile != nil || pickEngineRecording() {
-            sound.on = true
-        }
-    }
+    @objc func toggleEngineSound() { EngineSound.shared.on.toggle() }
 
     @objc func toggleEngineGauge() { EngineSound.shared.showGauge.toggle() }
-
-    /// True if a recording was chosen and copied in.
-    private func pickEngineRecording() -> Bool {
-        close()
-        NSApp.activate()
-        let open = NSOpenPanel()
-        open.allowedContentTypes = [.audio, .movie]
-        open.message = "Choose a recording of an engine. It's looped, and plays faster and louder as your token use climbs."
-        guard open.runModal() == .OK, let url = open.url else { return false }
-        do {
-            try EngineSound.shared.chooseRecording(url)
-            return true
-        } catch {
-            SettingsMenu.alert("Couldn't use this recording", error.localizedDescription)
-            return false
-        }
-    }
 }
