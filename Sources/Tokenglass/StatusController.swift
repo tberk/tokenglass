@@ -38,6 +38,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
         trackTitle()
         model.loadNews()
         model.start()
+        EngineSound.shared.resume()
         updater = Updater { [weak self] in self?.model.update = $0 }
         if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
 
@@ -52,7 +53,13 @@ final class StatusController: NSObject, NSApplicationDelegate {
         withObservationTracking {
             let notch = model.notch
             let title = model.menuTitle
+            let dial = EngineSound.shared.display.dial
             switch ThemeState.shared.theme {
+            case .standard where dial != nil:
+                // The gauge goes last, after a separator like the one between tokens and cost.
+                item.button?.title = notch ? "" : title + " ·"
+                item.button?.image = dial.map { EngineMeter.image($0, update: model.update != nil) }
+                item.button?.imagePosition = notch ? .imageOnly : .imageTrailing
             case .standard where notch:
                 item.button?.title = ""
                 item.button?.image = Self.glass
@@ -63,7 +70,7 @@ final class StatusController: NSObject, NSApplicationDelegate {
                 item.button?.imagePosition = model.update == nil ? .noImage : .imageLeading
             case .neonCoast:
                 item.button?.title = ""
-                item.button?.image = NeonLabel.image(notch ? "" : title, update: model.update != nil)
+                item.button?.image = NeonLabel.image(notch ? "" : title, update: model.update != nil, dial: dial)
                 item.button?.imagePosition = .imageOnly
             }
             if notch, !strip.isVisible { strip.show(on: item.button?.window?.screen) }

@@ -60,6 +60,8 @@ enum SettingsMenu {
             choice.isEnabled = !notch
             bar.submenu?.addItem(choice)
         }
+        bar.submenu?.addItem(.separator())
+        bar.submenu?.addItem(EngineSound.shared.gaugeItem())
         menu.addItem(bar)
         let warnings = NSMenuItem(title: "Limit Warnings", action: #selector(StatusController.toggleLimitWarnings), keyEquivalent: "")
         warnings.state = limits.on ? .on : .off
@@ -67,6 +69,7 @@ enum SettingsMenu {
         if limits.on, limits.calibration != nil {
             menu.addItem(NSMenuItem(title: "Enter Limit % Again", action: #selector(StatusController.forgetLimit), keyEquivalent: ""))
         }
+        menu.addItem(EngineSound.shared.menuItem())
         menu.addItem(.separator())
         let export = NSMenuItem(title: "Export History…", action: #selector(StatusController.exportHistory), keyEquivalent: "")
         export.isEnabled = hasHistory

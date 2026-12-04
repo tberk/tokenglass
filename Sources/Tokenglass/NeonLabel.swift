@@ -1,11 +1,13 @@
 import AppKit
+import TokenglassCore
 
 /// Neon Coast'nin menü çubuğu etiketi. Zemini kendinden olduğu için her duvar kâğıdında okunur.
 @MainActor
 enum NeonLabel {
-    static func image(_ title: String, update: Bool) -> NSImage {
+    static func image(_ title: String, update: Bool, dial: EngineDial? = nil) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        let text = NSMutableAttributedString(string: title, attributes: [.font: font])
+        // With the engine gauge, it goes last, after a separator like the one between tokens and cost.
+        let text = NSMutableAttributedString(string: dial != nil && !title.isEmpty ? title + " ·" : title, attributes: [.font: font])
         let n = text.length
         // Renk, pembeden turuncuya harf harf akar.
         for i in 0..<n {
@@ -13,8 +15,9 @@ enum NeonLabel {
             text.addAttribute(.foregroundColor, value: c, range: NSRange(location: i, length: 1))
         }
         let line = text.size(), left: CGFloat = update ? 17 : 8, icon: CGFloat = 12
+        let gauge: CGFloat = dial == nil ? 0 : 5 + EngineMeter.neonWidth
         // Yazısız (şerit açıkken) simge ortada kalsın.
-        let size = NSSize(width: ceil(left + icon + (title.isEmpty ? 8 : 5 + line.width + 8)), height: 18)
+        let size = NSSize(width: ceil(left + icon + (title.isEmpty ? 0 : 5 + line.width) + gauge + 8), height: 18)
         let image = NSImage(size: size, flipped: false) { box in
             let pill = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 8.5, yRadius: 8.5)
             NSGradient(starting: color(0x1B0B33), ending: color(0x3A124A))?.draw(in: pill, angle: -90)
@@ -26,6 +29,10 @@ enum NeonLabel {
             }
             cocktail(NSRect(x: left, y: 3, width: icon, height: 12))
             text.draw(at: NSPoint(x: left + icon + 5, y: (box.height - line.height) / 2))
+            if let dial {
+                let x = left + icon + (title.isEmpty ? 0 : 5 + line.width) + 5
+                EngineMeter.drawNeon(dial, in: NSRect(x: x, y: 3, width: EngineMeter.neonWidth, height: 12))
+            }
             return true
         }
         image.isTemplate = false
